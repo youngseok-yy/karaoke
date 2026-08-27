@@ -301,23 +301,33 @@
   }
 
   // ---------- Search ----------
-  async function doSearch(autoOpen){
+  async function doSearch(autoOpen, freeQuery){
     const track = trackInput.value.trim();
     const artist = artistInput.value.trim();
     statusEl.classList.remove('err');
-    if(!track){ statusEl.textContent = '노래 제목을 입력해주세요.'; return; }
-    statusEl.textContent = autoOpen ? `"${track}" 가사 불러오는 중...` : '검색 중...';
+    if(!freeQuery && !track){ statusEl.textContent = '노래 제목을 입력해주세요.'; return; }
+    statusEl.textContent = autoOpen ? `"${freeQuery || track}" 가사 불러오는 중...` : '검색 중...';
     resultsEl.innerHTML = '';
     try{
-      const params = new URLSearchParams({ track_name: track });
-      if(artist) params.set('artist_name', artist);
-      let res = await fetch(`${API_BASE}/search?${params.toString()}`);
+      let firstUrl;
+      if(freeQuery){
+        // 단축어에서 넘어온 "제목 가수" 통합 검색
+        firstUrl = `${API_BASE}/search?${new URLSearchParams({ q: freeQuery })}`;
+      } else {
+        const params = new URLSearchParams({ track_name: track });
+        if(artist) params.set('artist_name', artist);
+        firstUrl = `${API_BASE}/search?${params.toString()}`;
+      }
+      let res = await fetch(firstUrl);
       if(!res.ok) throw new Error('HTTP ' + res.status);
       let data = await res.json();
 
-      // 제목+가수로 못 찾으면 제목만으로 한 번 더 (샤잠 표기가 조금 다를 수 있어서)
-      if(autoOpen && artist && (!Array.isArray(data) || !data.length)){
-        res = await fetch(`${API_BASE}/search?${new URLSearchParams({ track_name: track })}`);
+      // 못 찾으면 좁혀서 한 번 더 (샤잠 표기가 조금 다를 수 있어서)
+      if(autoOpen && (!Array.isArray(data) || !data.length)){
+        const retry = freeQuery
+          ? `${API_BASE}/search?${new URLSearchParams({ track_name: (freeQuery.split(/\s+/)[0] || freeQuery) })}`
+          : `${API_BASE}/search?${new URLSearchParams({ track_name: track })}`;
+        res = await fetch(retry);
         if(res.ok) data = await res.json();
       }
 
@@ -625,13 +635,21 @@
   (function autoFromURL(){
     const p = new URLSearchParams(location.search);
     const q = (p.get('q') || '').trim();
-    let track = (p.get('track') || '').trim();
+    const track = (p.get('track') || '').trim();
     const artist = (p.get('artist') || '').trim();
-    if(!track && q) track = q;
-    if(!track) return;
-    trackInput.value = track;
-    artistInput.value = artist;
-    doSearch(true);
+
+    if(q){
+      // 단축어 방식: "제목 가수"가 한 덩어리로 들어옴
+      trackInput.value = q;
+      artistInput.value = '';
+      doSearch(true, q);
+      return;
+    }
+    if(track){
+      trackInput.value = track;
+      artistInput.value = artist;
+      doSearch(true);
+    }
   })();
 })();
 </script>
