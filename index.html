@@ -301,25 +301,48 @@
   }
 
   // ---------- Search ----------
-  async function doSearch(){
+  async function doSearch(autoOpen){
     const track = trackInput.value.trim();
     const artist = artistInput.value.trim();
     statusEl.classList.remove('err');
     if(!track){ statusEl.textContent = '노래 제목을 입력해주세요.'; return; }
-    statusEl.textContent = '검색 중...';
+    statusEl.textContent = autoOpen ? `"${track}" 가사 불러오는 중...` : '검색 중...';
     resultsEl.innerHTML = '';
     try{
       const params = new URLSearchParams({ track_name: track });
       if(artist) params.set('artist_name', artist);
-      const res = await fetch(`${API_BASE}/search?${params.toString()}`);
+      let res = await fetch(`${API_BASE}/search?${params.toString()}`);
       if(!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
+      let data = await res.json();
+
+      // 제목+가수로 못 찾으면 제목만으로 한 번 더 (샤잠 표기가 조금 다를 수 있어서)
+      if(autoOpen && artist && (!Array.isArray(data) || !data.length)){
+        res = await fetch(`${API_BASE}/search?${new URLSearchParams({ track_name: track })}`);
+        if(res.ok) data = await res.json();
+      }
+
       if(!Array.isArray(data) || !data.length){
         statusEl.textContent = '검색 결과가 없어요. 제목/가수를 다르게 입력해보세요.';
         return;
       }
       statusEl.textContent = `${data.length}개 결과`;
       renderResults(data.slice(0, 20));
+
+      if(autoOpen){
+        // 싱크 가사가 있는 결과를 우선으로 자동 실행
+        const best = data.find(d => d.syncedLyrics) || data.find(d => d.plainLyrics);
+        if(best){
+          openSong({
+            trackName: best.trackName,
+            artistName: best.artistName,
+            syncedLyrics: best.syncedLyrics || null,
+            plainLyrics: best.plainLyrics || null,
+            duration: best.duration || 0
+          });
+        } else {
+          statusEl.textContent = '가사가 있는 결과가 없어요. 목록에서 직접 골라주세요.';
+        }
+      }
     }catch(err){
       console.error(err);
       statusEl.classList.add('err');
@@ -370,9 +393,9 @@
     });
   }
 
-  searchBtn.addEventListener('click', doSearch);
-  trackInput.addEventListener('keydown', e => { if(e.key === 'Enter') doSearch(); });
-  artistInput.addEventListener('keydown', e => { if(e.key === 'Enter') doSearch(); });
+  searchBtn.addEventListener('click', () => doSearch(false));
+  trackInput.addEventListener('keydown', e => { if(e.key === 'Enter') doSearch(false); });
+  artistInput.addEventListener('keydown', e => { if(e.key === 'Enter') doSearch(false); });
 
   // ---------- LRC Parsing ----------
   function parseLRC(lrcText){
@@ -597,6 +620,19 @@
       '웹 주소(https://…)로 올려서 열면 정상 동작해요. 아래 "가사 직접 넣기"는 지금도 쓸 수 있습니다.';
   }
   renderHistory();
+
+  // ---------- 단축어(Shazam) 연동: ?track=..&artist=..  또는  ?q=제목 가수 ----------
+  (function autoFromURL(){
+    const p = new URLSearchParams(location.search);
+    const q = (p.get('q') || '').trim();
+    let track = (p.get('track') || '').trim();
+    const artist = (p.get('artist') || '').trim();
+    if(!track && q) track = q;
+    if(!track) return;
+    trackInput.value = track;
+    artistInput.value = artist;
+    doSearch(true);
+  })();
 })();
 </script>
 </body>
