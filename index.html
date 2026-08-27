@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="노래방">
+<meta name="theme-color" content="#0b0d12">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%230b0d12'/%3E%3Ctext x='90' y='125' font-size='105' text-anchor='middle'%3E%F0%9F%8E%A4%3C/text%3E%3C/svg%3E">
+<title>노래방 가사</title>
+<style>
+  :root{
+    --bg:#0b0d12;
+    --bg2:#151822;
+    --text:#e8eaf0;
+    --dim:#5a5f6e;
+    --accent:#ffcc4d;
+    --accent2:#4dd0ff;
+    --danger:#ff6b6b;
+    --line-h:1.4;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",sans-serif;
+    overscroll-behavior:none;
+  }
+  #app{
+    display:flex; flex-direction:column; height:100dvh;
+    max-width:820px; margin:0 auto; width:100%;
+  }
+  /* 데스크톱: 가사를 더 크게, 여백을 넉넉하게 */
+  @media (min-width:800px) and (pointer:fine){
+    .lyricLine{font-size:26px; padding:14px 0;}
+    .lyricLine.current{font-size:34px;}
+    .lyricLine.plain{font-size:24px;}
+    #lyricsList{padding:0 40px;}
+    .title{font-size:26px;}
+  }
+
+  /* ---------- Search screen ---------- */
+  #searchScreen{
+    padding:20px 18px calc(20px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:14px; overflow-y:auto; flex:1;
+  }
+  .title{font-size:22px; font-weight:700; margin:4px 0 2px;}
+  .subtitle{font-size:13px; color:var(--dim); margin-bottom:6px;}
+  .field{
+    display:flex; flex-direction:column; gap:6px;
+  }
+  label{font-size:13px; color:var(--dim);}
+  input[type=text]{
+    background:var(--bg2); border:1px solid #262a36; color:var(--text);
+    padding:14px 14px; border-radius:12px; font-size:16px; outline:none;
+  }
+  input[type=text]:focus{border-color:var(--accent2);}
+  button{
+    font-family:inherit; cursor:pointer; border:none; border-radius:12px;
+    font-size:16px; font-weight:600; padding:14px; -webkit-appearance:none;
+  }
+  .btn-primary{background:var(--accent); color:#1a1200;}
+  .btn-secondary{background:var(--bg2); color:var(--text); border:1px solid #262a36;}
+  .btn-ghost{background:transparent; color:var(--dim); border:1px solid #262a36;}
+  #status{font-size:14px; color:var(--dim); min-height:18px; white-space:pre-wrap;}
+  #status.err{color:var(--danger);}
+  #warnBanner{
+    display:none; background:#3a1f1f; border:1px solid #6b2f2f; color:#ffb4b4;
+    border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.5;
+  }
+  #manualBox{display:none; flex-direction:column; gap:8px; margin-top:4px;}
+  #manualBox textarea{
+    background:var(--bg2); border:1px solid #262a36; color:var(--text);
+    padding:12px; border-radius:12px; font-size:14px; min-height:150px;
+    font-family:inherit; outline:none; resize:vertical;
+  }
+  #manualBox textarea:focus{border-color:var(--accent2);}
+  #results{display:flex; flex-direction:column; gap:8px;}
+  .result{
+    background:var(--bg2); border:1px solid #232735; border-radius:12px;
+    padding:12px 14px; display:flex; flex-direction:column; gap:2px; cursor:pointer;
+  }
+  .result:active{background:#1c2030;}
+  .result .rtitle{font-size:15px; font-weight:600;}
+  .result .rmeta{font-size:12px; color:var(--dim);}
+  .badge{
+    display:inline-block; font-size:10px; font-weight:700; padding:2px 6px;
+    border-radius:6px; margin-left:6px; vertical-align:middle;
+  }
+  .badge-sync{background:#1e3a2e; color:#5ee38a;}
+  .badge-plain{background:#3a301e; color:#e3b85e;}
+  #history{display:flex; flex-direction:column; gap:8px; margin-top:4px;}
+  .sectionLabel{font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.04em; margin-top:8px;}
+  .histRow{
+    display:flex; justify-content:space-between; align-items:center;
+    background:var(--bg2); border:1px solid #232735; border-radius:12px; padding:10px 14px;
+  }
+  .histRow .rtitle{font-size:14px; font-weight:600;}
+  .histRow .rmeta{font-size:11px; color:var(--dim);}
+  .iconBtn{background:transparent; border:none; color:var(--dim); font-size:16px; padding:6px;}
+
+  /* ---------- Player screen ---------- */
+  #playerScreen{
+    display:none; flex-direction:column; height:100%; position:relative;
+  }
+  #playerTop{
+    padding:calc(10px + env(safe-area-inset-top)) 14px 8px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  #playerTop .songinfo{overflow:hidden;}
+  #playerTop .songinfo .t{font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  #playerTop .songinfo .a{font-size:11px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  #closeBtn{font-size:22px; color:var(--dim); background:none; border:none; padding:6px 10px;}
+
+  #lyricsWrap{
+    flex:1; overflow:hidden; position:relative;
+    mask-image:linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+  }
+  #lyricsList{
+    position:absolute; left:0; right:0; padding:0 22px;
+    transition:transform .35s cubic-bezier(.22,.9,.35,1);
+  }
+  .lyricLine{
+    font-size:19px; line-height:var(--line-h); padding:11px 0; color:#464b59;
+    font-weight:600; transition:color .3s, transform .3s, font-size .3s;
+    transform-origin:left center; cursor:pointer;
+  }
+  .lyricLine.current{
+    color:var(--accent); font-size:25px; transform:scale(1.0);
+  }
+  .lyricLine.past{color:#31353f;}
+  .lyricLine.plain{color:var(--text); font-size:20px;}
+
+  #controls{
+    padding:10px 16px calc(14px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:10px; background:linear-gradient(to top, var(--bg) 40%, transparent);
+  }
+  #seekRow{display:flex; align-items:center; gap:10px; font-size:11px; color:var(--dim);}
+  #seekBar{flex:1; -webkit-appearance:none; height:4px; border-radius:2px; background:#232735;}
+  #seekBar::-webkit-slider-thumb{-webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:var(--accent);}
+  #timeRow{display:flex; justify-content:space-between; font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums;}
+  #btnRow{display:flex; align-items:center; justify-content:center; gap:14px;}
+  #btnRow button{
+    background:var(--bg2); border:1px solid #262a36; color:var(--text);
+    width:auto; border-radius:14px; padding:12px 16px; font-size:14px;
+  }
+  #playPauseBtn{
+    background:var(--accent); color:#1a1200; font-size:22px; width:64px; height:64px;
+    border-radius:50%; display:flex; align-items:center; justify-content:center; padding:0;
+  }
+  #tapHint{font-size:11px; color:var(--dim); text-align:center;}
+  #offsetRow{display:flex; align-items:center; justify-content:center; gap:8px; font-size:12px; color:var(--dim);}
+  #offsetRow .offBtn{background:var(--bg2); border:1px solid #262a36; color:var(--text); padding:8px 12px; border-radius:10px; font-size:13px;}
+  #offsetVal{min-width:64px; text-align:center; font-variant-numeric:tabular-nums;}
+  #noSyncNote{font-size:12px; color:var(--dim); text-align:center; padding:0 20px 6px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- SEARCH SCREEN -->
+  <div id="searchScreen">
+    <div class="title">🎤 노래방 가사</div>
+    <div class="subtitle">노래 제목(과 가수)을 검색해서 가사를 불러오세요</div>
+
+    <div id="warnBanner"></div>
+
+    <div class="field">
+      <label>노래 제목</label>
+      <input type="text" id="trackInput" placeholder="예: Shape of You" inputmode="search" enterkeyhint="search">
+    </div>
+    <div class="field">
+      <label>가수 (선택, 넣으면 더 정확해요)</label>
+      <input type="text" id="artistInput" placeholder="예: Ed Sheeran">
+    </div>
+    <button class="btn-primary" id="searchBtn">가사 검색</button>
+    <div id="status"></div>
+    <div id="results"></div>
+
+    <button class="btn-ghost" id="manualToggle">✍️ 가사 직접 넣기</button>
+    <div id="manualBox">
+      <label>가사를 붙여넣으세요 (LRC 형식이면 자동 싱크됩니다)</label>
+      <textarea id="manualText" placeholder="일반 가사면 그냥 줄바꿈으로 붙여넣으세요.&#10;&#10;LRC 형식이면 이렇게 생겼어요:&#10;[00:12.50] 첫 번째 줄&#10;[00:17.20] 두 번째 줄"></textarea>
+      <button class="btn-secondary" id="manualStart">이 가사로 시작</button>
+    </div>
+
+    <div id="historySection" style="display:none;">
+      <div class="sectionLabel">최근 재생</div>
+      <div id="history"></div>
+    </div>
+  </div>
+
+  <!-- PLAYER SCREEN -->
+  <div id="playerScreen">
+    <div id="playerTop">
+      <div class="songinfo">
+        <div class="t" id="pTitle">-</div>
+        <div class="a" id="pArtist">-</div>
+      </div>
+      <button id="closeBtn">✕</button>
+    </div>
+
+    <div id="lyricsWrap">
+      <div id="lyricsList"></div>
+    </div>
+
+    <div id="noSyncNote" style="display:none;">이 곡은 싱크 가사가 없어 전체 가사만 보여드려요. 스크롤해서 보세요.</div>
+
+    <div id="controls">
+      <div id="seekRow">
+        <span id="curTimeLabel">0:00</span>
+        <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1">
+        <span id="totalTimeLabel">0:00</span>
+      </div>
+      <div id="btnRow">
+        <button id="restartBtn">⏮ 처음부터</button>
+        <button id="playPauseBtn">▶</button>
+      </div>
+      <div id="tapHint">가사 줄을 탭하면 그 지점으로 싱크가 맞춰져요</div>
+      <div id="offsetRow">
+        <span>싱크 보정</span>
+        <button class="offBtn" id="offMinus">− 0.5s</button>
+        <span id="offsetVal">0.0s</span>
+        <button class="offBtn" id="offPlus">+ 0.5s</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const API_BASE = "https://lrclib.net/api";
+  const HISTORY_KEY = "karaoke_history_v1";
+
+  const el = (id) => document.getElementById(id);
+  const trackInput = el('trackInput');
+  const artistInput = el('artistInput');
+  const searchBtn = el('searchBtn');
+  const statusEl = el('status');
+  const warnBanner = el('warnBanner');
+  const manualToggle = el('manualToggle');
+  const manualBox = el('manualBox');
+  const manualText = el('manualText');
+  const manualStart = el('manualStart');
+  const resultsEl = el('results');
+  const historySection = el('historySection');
+  const historyEl = el('history');
+
+  const searchScreen = el('searchScreen');
+  const playerScreen = el('playerScreen');
+  const pTitle = el('pTitle');
+  const pArtist = el('pArtist');
+  const closeBtn = el('closeBtn');
+  const lyricsWrap = el('lyricsWrap');
+  const lyricsList = el('lyricsList');
+  const noSyncNote = el('noSyncNote');
+  const seekBar = el('seekBar');
+  const curTimeLabel = el('curTimeLabel');
+  const totalTimeLabel = el('totalTimeLabel');
+  const playPauseBtn = el('playPauseBtn');
+  const restartBtn = el('restartBtn');
+  const offMinus = el('offMinus');
+  const offPlus = el('offPlus');
+  const offsetVal = el('offsetVal');
+
+  // ---------- History ----------
+  function loadHistory(){
+    try{ return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); }catch(e){ return []; }
+  }
+  function saveHistory(list){
+    try{ localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0,15))); }catch(e){}
+  }
+  function addToHistory(song){
+    let list = loadHistory().filter(s => !(s.trackName===song.trackName && s.artistName===song.artistName));
+    list.unshift(song);
+    saveHistory(list);
+    renderHistory();
+  }
+  function renderHistory(){
+    const list = loadHistory();
+    if(!list.length){ historySection.style.display='none'; return; }
+    historySection.style.display='block';
+    historyEl.innerHTML = '';
+    list.forEach(song => {
+      const row = document.createElement('div');
+      row.className = 'histRow';
+      row.innerHTML = `<div><div class="rtitle">${escapeHtml(song.trackName)}</div>
+        <div class="rmeta">${escapeHtml(song.artistName||'')}</div></div>`;
+      row.addEventListener('click', () => openSong(song));
+      historyEl.appendChild(row);
+    });
+  }
+
+  function escapeHtml(s){
+    return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ---------- Search ----------
+  async function doSearch(){
+    const track = trackInput.value.trim();
+    const artist = artistInput.value.trim();
+    statusEl.classList.remove('err');
+    if(!track){ statusEl.textContent = '노래 제목을 입력해주세요.'; return; }
+    statusEl.textContent = '검색 중...';
+    resultsEl.innerHTML = '';
+    try{
+      const params = new URLSearchParams({ track_name: track });
+      if(artist) params.set('artist_name', artist);
+      const res = await fetch(`${API_BASE}/search?${params.toString()}`);
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if(!Array.isArray(data) || !data.length){
+        statusEl.textContent = '검색 결과가 없어요. 제목/가수를 다르게 입력해보세요.';
+        return;
+      }
+      statusEl.textContent = `${data.length}개 결과`;
+      renderResults(data.slice(0, 20));
+    }catch(err){
+      console.error(err);
+      statusEl.classList.add('err');
+      if(location.protocol === 'file:'){
+        statusEl.textContent =
+          '검색 실패: 파일을 직접 열어서(file://) 실행하면 사파리가 인터넷 요청을 막습니다.\n' +
+          '웹 주소(https://…)로 열어야 검색이 됩니다. 아래 "가사 직접 넣기"는 지금도 사용할 수 있어요.\n' +
+          '(' + (err && err.message ? err.message : err) + ')';
+      } else {
+        statusEl.textContent = '검색 중 오류가 발생했어요: ' + (err && err.message ? err.message : err);
+      }
+    }
+  }
+
+  function fmtDuration(sec){
+    if(!sec && sec !== 0) return '';
+    const m = Math.floor(sec/60), s = Math.round(sec%60);
+    return `${m}:${String(s).padStart(2,'0')}`;
+  }
+
+  function renderResults(list){
+    resultsEl.innerHTML = '';
+    list.forEach(item => {
+      const hasSync = !!item.syncedLyrics;
+      const hasPlain = !!item.plainLyrics;
+      const div = document.createElement('div');
+      div.className = 'result';
+      div.innerHTML = `
+        <div class="rtitle">${escapeHtml(item.trackName)}
+          ${hasSync ? '<span class="badge badge-sync">싱크</span>' : (hasPlain ? '<span class="badge badge-plain">가사만</span>' : '')}
+        </div>
+        <div class="rmeta">${escapeHtml(item.artistName)}${item.albumName ? ' · ' + escapeHtml(item.albumName) : ''}${item.duration ? ' · ' + fmtDuration(item.duration) : ''}</div>
+      `;
+      div.addEventListener('click', () => {
+        if(!hasSync && !hasPlain){
+          statusEl.textContent = '이 결과엔 가사가 없어요. 다른 결과를 선택해주세요.';
+          return;
+        }
+        openSong({
+          trackName: item.trackName,
+          artistName: item.artistName,
+          syncedLyrics: item.syncedLyrics || null,
+          plainLyrics: item.plainLyrics || null,
+          duration: item.duration || 0
+        });
+      });
+      resultsEl.appendChild(div);
+    });
+  }
+
+  searchBtn.addEventListener('click', doSearch);
+  trackInput.addEventListener('keydown', e => { if(e.key === 'Enter') doSearch(); });
+  artistInput.addEventListener('keydown', e => { if(e.key === 'Enter') doSearch(); });
+
+  // ---------- LRC Parsing ----------
+  function parseLRC(lrcText){
+    // returns array of {time: seconds, text: string}
+    const lines = lrcText.split(/\r?\n/);
+    const timeTag = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+    const out = [];
+    for(const line of lines){
+      const tags = [...line.matchAll(timeTag)];
+      if(!tags.length) continue;
+      const text = line.replace(timeTag, '').trim();
+      for(const tag of tags){
+        const min = parseInt(tag[1], 10);
+        const sec = parseInt(tag[2], 10);
+        const ms = tag[3] ? parseInt(tag[3].padEnd(3,'0'), 10) : 0;
+        const time = min*60 + sec + ms/1000;
+        out.push({ time, text });
+      }
+    }
+    out.sort((a,b) => a.time - b.time);
+    return out;
+  }
+
+  // ---------- Player State ----------
+  let currentSong = null;
+  let lyricLines = [];       // [{time, text}] for synced, or [{text}] for plain
+  let isSynced = false;
+  let isPlaying = false;
+  let startEpoch = 0;        // performance.now() when play started
+  let elapsedAtStart = 0;    // seconds already elapsed when play started
+  let offsetSec = 0;         // manual sync correction
+  let rafId = null;
+  let totalDuration = 0;
+  let currentIndex = -1;
+
+  function openSong(song){
+    currentSong = song;
+    pTitle.textContent = song.trackName;
+    pArtist.textContent = song.artistName || '';
+    offsetSec = 0;
+    offsetVal.textContent = '0.0s';
+    isPlaying = false;
+    playPauseBtn.textContent = '▶';
+    elapsedAtStart = 0;
+    currentIndex = -1;
+
+    if(song.syncedLyrics){
+      isSynced = true;
+      lyricLines = parseLRC(song.syncedLyrics);
+      totalDuration = song.duration || (lyricLines.length ? lyricLines[lyricLines.length-1].time + 5 : 0);
+      noSyncNote.style.display = 'none';
+      seekBar.style.display = '';
+    } else {
+      isSynced = false;
+      lyricLines = (song.plainLyrics || '가사를 찾을 수 없어요.').split(/\r?\n/).map(t => ({text:t}));
+      totalDuration = 0;
+      noSyncNote.style.display = 'block';
+      seekBar.style.display = 'none';
+    }
+
+    seekBar.max = totalDuration || 100;
+    seekBar.value = 0;
+    totalTimeLabel.textContent = fmtDuration(totalDuration);
+    curTimeLabel.textContent = '0:00';
+
+    renderLyrics();
+    searchScreen.style.display = 'none';
+    playerScreen.style.display = 'flex';
+    addToHistory(song);
+  }
+
+  closeBtn.addEventListener('click', () => {
+    stopPlayback();
+    playerScreen.style.display = 'none';
+    searchScreen.style.display = 'flex';
+  });
+
+  function renderLyrics(){
+    lyricsList.innerHTML = '';
+    lyricLines.forEach((l, i) => {
+      const div = document.createElement('div');
+      div.className = 'lyricLine' + (isSynced ? '' : ' plain');
+      div.textContent = l.text || '♪';
+      div.dataset.idx = i;
+      if(isSynced){
+        div.addEventListener('click', () => {
+          seekTo(l.time);
+          if(!isPlaying) play();
+        });
+      }
+      lyricsList.appendChild(div);
+    });
+    positionLyrics(0);
+  }
+
+  function positionLyrics(idx){
+    if(!isSynced){ return; } // plain mode: user scrolls manually, no transform
+    const lineEls = lyricsList.children;
+    if(!lineEls.length) return;
+    // center current line in wrap
+    const wrapH = lyricsWrap.clientHeight;
+    let targetEl = lineEls[Math.max(idx,0)];
+    if(!targetEl) targetEl = lineEls[0];
+    const lineTop = targetEl.offsetTop;
+    const lineH = targetEl.offsetHeight;
+    const targetY = wrapH/2 - lineTop - lineH/2;
+    lyricsList.style.transform = `translateY(${targetY}px)`;
+
+    for(let i=0;i<lineEls.length;i++){
+      lineEls[i].classList.remove('current','past');
+      if(i === idx) lineEls[i].classList.add('current');
+      else if(i < idx) lineEls[i].classList.add('past');
+    }
+  }
+
+  function getElapsed(){
+    if(!isPlaying) return elapsedAtStart;
+    return elapsedAtStart + (performance.now() - startEpoch)/1000;
+  }
+
+  function findIndexForTime(t){
+    if(!lyricLines.length) return -1;
+    let idx = -1;
+    for(let i=0;i<lyricLines.length;i++){
+      if(lyricLines[i].time <= t) idx = i; else break;
+    }
+    return idx;
+  }
+
+  function tick(){
+    const t = getElapsed() + offsetSec;
+    if(isSynced){
+      const idx = findIndexForTime(t);
+      if(idx !== currentIndex){
+        currentIndex = idx;
+        positionLyrics(idx);
+      }
+    }
+    seekBar.value = Math.min(getElapsed(), totalDuration || getElapsed());
+    curTimeLabel.textContent = fmtDuration(getElapsed());
+    if(isPlaying) rafId = requestAnimationFrame(tick);
+  }
+
+  function play(){
+    if(isPlaying) return;
+    isPlaying = true;
+    startEpoch = performance.now();
+    playPauseBtn.textContent = '⏸';
+    rafId = requestAnimationFrame(tick);
+  }
+  function pause(){
+    if(!isPlaying) return;
+    elapsedAtStart = getElapsed();
+    isPlaying = false;
+    playPauseBtn.textContent = '▶';
+    if(rafId) cancelAnimationFrame(rafId);
+  }
+  function stopPlayback(){
+    pause();
+    elapsedAtStart = 0;
+    currentIndex = -1;
+  }
+  function seekTo(sec){
+    elapsedAtStart = Math.max(0, sec);
+    startEpoch = performance.now();
+    currentIndex = -1;
+    tick();
+  }
+
+  playPauseBtn.addEventListener('click', () => { isPlaying ? pause() : play(); });
+  restartBtn.addEventListener('click', () => { seekTo(0); if(!isPlaying) play(); });
+  seekBar.addEventListener('input', () => { seekTo(parseFloat(seekBar.value)); });
+
+  offMinus.addEventListener('click', () => { offsetSec = Math.round((offsetSec-0.5)*10)/10; offsetVal.textContent = offsetSec.toFixed(1)+'s'; });
+  offPlus.addEventListener('click', () => { offsetSec = Math.round((offsetSec+0.5)*10)/10; offsetVal.textContent = offsetSec.toFixed(1)+'s'; });
+
+  window.addEventListener('resize', () => positionLyrics(currentIndex));
+
+  // ---------- 데스크톱 키보드 단축키 ----------
+  document.addEventListener('keydown', (e) => {
+    if(playerScreen.style.display !== 'flex') return;
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    if(tag === 'input' || tag === 'textarea') return;
+    if(e.code === 'Space'){ e.preventDefault(); isPlaying ? pause() : play(); }
+    else if(e.code === 'ArrowLeft'){ e.preventDefault(); seekTo(getElapsed() - 5); }
+    else if(e.code === 'ArrowRight'){ e.preventDefault(); seekTo(getElapsed() + 5); }
+    else if(e.code === 'ArrowDown'){ e.preventDefault(); offsetSec = Math.round((offsetSec-0.5)*10)/10; offsetVal.textContent = offsetSec.toFixed(1)+'s'; }
+    else if(e.code === 'ArrowUp'){ e.preventDefault(); offsetSec = Math.round((offsetSec+0.5)*10)/10; offsetVal.textContent = offsetSec.toFixed(1)+'s'; }
+    else if(e.code === 'Escape'){ closeBtn.click(); }
+  });
+
+  // ---------- Manual lyrics entry ----------
+  manualToggle.addEventListener('click', () => {
+    const open = manualBox.style.display === 'flex';
+    manualBox.style.display = open ? 'none' : 'flex';
+    manualToggle.textContent = open ? '✍️ 가사 직접 넣기' : '✕ 직접 넣기 닫기';
+  });
+
+  manualStart.addEventListener('click', () => {
+    const raw = manualText.value.trim();
+    if(!raw){ statusEl.classList.add('err'); statusEl.textContent = '가사를 붙여넣어 주세요.'; return; }
+    statusEl.classList.remove('err');
+    const hasTimeTags = /\[\d{1,2}:\d{2}/.test(raw);
+    openSong({
+      trackName: trackInput.value.trim() || '직접 넣은 가사',
+      artistName: artistInput.value.trim() || '',
+      syncedLyrics: hasTimeTags ? raw : null,
+      plainLyrics: hasTimeTags ? null : raw,
+      duration: 0
+    });
+  });
+
+  // ---------- init ----------
+  if(window.matchMedia && window.matchMedia('(pointer:fine)').matches){
+    el('tapHint').textContent = '가사 줄을 클릭하면 그 지점으로 싱크가 맞춰져요 · 스페이스 재생/일시정지 · ←→ 5초 이동 · ↑↓ 싱크 보정';
+  }
+  if(location.protocol === 'file:'){
+    warnBanner.style.display = 'block';
+    warnBanner.textContent =
+      '⚠️ 지금 이 페이지는 파일에서 바로 열린 상태(file://)예요. ' +
+      '사파리는 이 상태에서 인터넷 요청을 막기 때문에 가사 검색이 동작하지 않습니다. ' +
+      '웹 주소(https://…)로 올려서 열면 정상 동작해요. 아래 "가사 직접 넣기"는 지금도 쓸 수 있습니다.';
+  }
+  renderHistory();
+})();
+</script>
+</body>
+</html>
