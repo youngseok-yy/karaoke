@@ -642,13 +642,11 @@
       // 단축어 방식: "제목 가수"가 한 덩어리로 들어옴
       trackInput.value = q;
       artistInput.value = '';
-      doSearch(true, q);
       return;
     }
     if(track){
       trackInput.value = track;
       artistInput.value = artist;
-      doSearch(true);
     }
   })();
 })();
